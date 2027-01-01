@@ -1,0 +1,21 @@
+---
+description: Work in /tmp and back up every 30 minutes to the pics volume
+alwaysApply: true
+---
+
+# Working directory and backups
+
+Work in `/tmp/kaggle-predict-rental-price`. The pics volume
+`/Volumes/pics/kaggle/rent` is the durable backup, not the live workspace.
+The external volume creates AppleDouble `._*` files that break git and venvs.
+
+- Keep the Python venv at `/tmp/kaggle-predict-rental-price/.venv`.
+- Use `/Users/mz/Library/Python/3.14/bin/kaggle` or `.venv/bin/kaggle` for CLI.
+- Back up with `bash scripts/backup_to_pics.sh`.
+- Run that backup at session start, after material progress, and every 30 minutes.
+- The backup copies source, data, OOF/test CSVs, submissions, and logs. It skips
+  `.venv/` and `oof/*_fold*` model dumps.
+- If `/tmp/kaggle-predict-rental-price` is missing, restore it from
+  `/Volumes/pics/kaggle/rent`, then recreate the venv in `/tmp`.
+
+Git remote: `https://github.com/Aeterna-Data-AI-ML-Research/kaggle-predict-rental-price`

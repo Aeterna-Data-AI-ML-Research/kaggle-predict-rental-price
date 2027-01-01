@@ -1,0 +1,29 @@
+# Competition data and anything derived from it stay local.
+data/
+external/
+oof/
+submissions/
+models/
+logs/
+runs/
+*.zip
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Notebook / Kaggle push artifacts
+notebooks/**/__pycache__/
+kaggle_push/
+catboost_info/
+
+# macOS / volume metadata
+.DS_Store
+._*
+.AppleDouble
+.Spotlight-V100
+.Trashes

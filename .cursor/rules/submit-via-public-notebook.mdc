@@ -1,0 +1,19 @@
+---
+description: Submit to the competition only through the public notebook
+alwaysApply: true
+---
+
+# Submissions
+
+Submit to Predict Rental Price only by running the public Kaggle notebook and
+submitting that notebook's output.
+
+Do not upload a local CSV with `kaggle competitions submit -f ...`.
+Do not submit from a private notebook, a local script, or a one-off CSV.
+
+The public notebook must write `submission.csv`. After it finishes, submit that
+notebook version. Local models, OOF files, and CSVs are for development and for
+updating the notebook; they are not submission artifacts.
+
+After the submission gets a public score, rename the notebook title so it ends
+with `| LB <score>`. See `rename-notebook-with-lb-score.mdc`.

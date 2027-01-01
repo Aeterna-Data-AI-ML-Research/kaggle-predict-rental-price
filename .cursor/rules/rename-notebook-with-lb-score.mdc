@@ -1,0 +1,18 @@
+---
+description: Rename the public notebook title to end with the new LB score
+alwaysApply: true
+---
+
+# Notebook title after a scored submission
+
+Each time a public-notebook submission receives a new public score, rename the
+notebook title so it ends with `| LB <score>`.
+
+- Use the official public leaderboard score from that submission.
+- Keep the descriptive title, then append the suffix. Example:
+  `S7E1 Rental Price CV-first GBDT blend | LB 93.21`
+- If the title already ends with `| LB ...`, replace that suffix with the new score.
+- Keep the Kaggle slug/`id` stable unless the user asks to change it.
+- After renaming, push the notebook metadata. Prefer `--no-run` when only the
+  title changed.
+- Also update local `kernel-metadata.json` to the same title.

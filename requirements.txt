@@ -1,0 +1,15 @@
+numpy
+pandas
+scipy
+scikit-learn
+lightgbm
+xgboost
+catboost
+matplotlib
+seaborn
+nbformat
+nbclient
+ipykernel
+kaggle
+kagglehub
+pytest
