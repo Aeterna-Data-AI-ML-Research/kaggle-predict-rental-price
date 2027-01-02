@@ -15,6 +15,7 @@ Usage: python scripts/build_oof_bank.py
 from __future__ import annotations
 
 import json
+import sys
 import shutil
 from pathlib import Path
 
@@ -65,6 +66,10 @@ BANK = [
     ("lgb_gamma_city_specialists", "npy:b3_lgb_city", "LightGBM", "Gamma", PRI, "one model per city, with that city's original rows (weight 0.25)"),
     ("lgb_gamma_target_enc_rows", "npy:b3_lgb_te", "LightGBM", "Gamma", PRI + " + cross-fitted target encoding (log price) of exact coordinates, distances, indexes", ROWS + ", weight 0.25; encoding fit inside the training part only (inner 5-fold)"),
 ]
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from oof_bank_metadata import write_metadata  # noqa: E402
 
 
 def rmse(a, b):
@@ -128,14 +133,7 @@ def main():
         np.save(OUT / f"test_{n}.npy", tt)
     pd.DataFrame(rows).to_csv(OUT / "models.csv", index=False)
     shutil.copy(ROOT / "model_pkg" / "oof_bank" / "README.md", OUT / "README.md")
-    (OUT / "dataset-metadata.json").write_text(json.dumps({
-        "title": "Rental Price Honest KF42 OOF Bank",
-        "id": "moranzavdi/rental-price-honest-kf42-oof-bank",
-        "subtitle": "25 level-1 models, leak-scanned, frozen KFold(5, 42) folds",
-        "description": (ROOT / "model_pkg" / "oof_bank" / "README.md").read_text(),
-        "licenses": [{"name": "CC-BY-4.0"}],
-        "keywords": ["tabular", "regression", "gradient boosting", "ensembling"],
-    }, indent=1))
+    write_metadata(OUT)
     print("wrote", OUT, len(cols), "models")
 
 
