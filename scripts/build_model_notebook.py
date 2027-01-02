@@ -15,19 +15,18 @@ md = nbf.v4.new_markdown_cell
 code = nbf.v4.new_code_cell
 
 CELLS = [
-    md(f"""# Rental Price Gamma GBDT | Kaggle Model Inference
+    md(f"""# Rental Price GBDT: Honest OOF Model Inference
 
 This notebook trains nothing. It loads the public Kaggle Model
-[Rental Price Gamma GBDT]({MODEL_URL}), checks that it reproduces its
+[Rental Price GBDT: 5-Fold Models + Honest OOF]({MODEL_URL}), checks that it reproduces its
 cross-validation score on `train.csv`, and writes `submission.csv`.
 
-**What is in the model:** four gradient-boosting families × 5 fold models,
+**What is in the model:** three gradient-boosting families × 5 fold models,
 trained on frozen `KFold(5, shuffle=True, random_state=42)` folds:
 
 | Family | Loss |
 |---|---|
 | LightGBM | Gamma (log link) |
-| XGBoost | `reg:gamma` |
 | CatBoost | Tweedie, `variance_power=1.9` |
 | LightGBM + original listings | Gamma; original rows added at weight 0.25 with an `is_original` flag |
 
@@ -39,7 +38,10 @@ listings. The priors ship with the model, so no extra dataset is needed.
 - A quick, reproducible baseline (no training, about a minute on CPU).
 - Honest KF42 out-of-fold predictions for your own stack: `oof_predict` scores
   fold k's rows with fold k's model only.
-- Native model files (LightGBM `.txt`, XGBoost `.ubj`, CatBoost `.cbm`), no pickle.
+- Native model files (LightGBM `.txt`, CatBoost `.cbm`), no pickle.
+
+Raw OOF / test predictions from 25 level-1 models on the same folds are in the
+dataset [Rental Price Honest KF42 OOF Bank](https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank).
 
 The full pipeline, including a nested stack with public OOF banks, is in
 [this notebook]({MAIN_NB}).
@@ -59,6 +61,9 @@ def find(name, root="/kaggle/input"):
     return hits[0]
 
 
+import catboost, lightgbm
+print("lightgbm", lightgbm.__version__, "| catboost", catboost.__version__)
+
 MODEL_DIR = find("metadata.json").parent
 sys.path.insert(0, str(MODEL_DIR))
 from predict import RentalPriceModel  # ships with the model
@@ -77,8 +82,6 @@ print("built:", meta["built_at"])
 print("folds:", meta["folds"])
 print("blend weights:", {k: round(v, 3) for k, v in meta["blend_weights"].items()})
 print("library versions at build time:", meta["library_versions"])
-import catboost, lightgbm, xgboost
-print("library versions here:", {"lightgbm": lightgbm.__version__, "xgboost": xgboost.__version__, "catboost": catboost.__version__})
 print(json.dumps(meta["cv_rmse"], indent=1))
 """),
     md("""## Check: reproduce the cross-validation score
@@ -149,7 +152,7 @@ ranking uses the other 80% of the test set.
   [Denys Pugovkin](https://www.kaggle.com/code/denpugovkin/rental-price-gamma-vs-l2-on-shared-folds).
 - Original listings as extra training rows follow
   [Sefa Çiçek](https://www.kaggle.com/code/sefacicek46/lb-92-08-top-1-missing-signals-private-lb-warning).
-- Libraries: LightGBM, XGBoost, CatBoost, scikit-learn, pandas, NumPy.
+- Libraries: LightGBM, CatBoost, scikit-learn, pandas, NumPy.
 """),
 ]
 

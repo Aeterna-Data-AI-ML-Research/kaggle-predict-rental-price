@@ -141,6 +141,7 @@ Public-score leaning, documented and not used:
 | `model_pkg/rental_price_gbdt/` | Kaggle Model source: `features.py`, `predict.py`, README model card, LICENSE |
 | `scripts/build_kaggle_model.py` | trains and packages the Kaggle Model into `models/kaggle_model/` (gitignored), round-trip check |
 | `scripts/build_model_notebook.py` | builds the public inference notebook for the Kaggle Model |
+| `scripts/build_oof_bank.py`, `model_pkg/oof_bank/README.md` | packages and leak-scans the public KF42 OOF bank dataset (`kaggle_push/oof_bank/`, gitignored) |
 | `oof/exp/` | OOF / test predictions of the January 2 experiments |
 | `scripts/build_notebook.py` | builds the public notebook |
 | `scripts/backup_to_pics.sh` | 30-minute backup |

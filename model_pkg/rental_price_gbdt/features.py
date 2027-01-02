@@ -1,4 +1,4 @@
-"""Feature pipeline for the Rental Price Gamma GBDT model.
+"""Feature pipeline for the Rental Price GBDT: 5-Fold Models + Honest OOF model.
 
 Identical to the public notebook "5-fold LightGBM XGBoost CatBoost". Input is a
 DataFrame with the competition's raw columns; output is the model frame.

@@ -19,12 +19,10 @@ import catboost
 import lightgbm
 import numpy as np
 import pandas as pd
-import xgboost
 from catboost import CatBoostRegressor, Pool
 from lightgbm import LGBMRegressor, early_stopping, log_evaluation
 from scipy.optimize import nnls
 from sklearn.model_selection import KFold
-from xgboost import XGBRegressor
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "model_pkg" / "rental_price_gbdt"
@@ -48,7 +46,7 @@ def main():
 
     if OUT.exists():
         shutil.rmtree(OUT)
-    for d in ["priors", "lgb_gamma", "xgb_gamma", "cat_tweedie", "lgb_gamma_orig"]:
+    for d in ["priors", "lgb_gamma", "cat_tweedie", "lgb_gamma_orig"]:
         (OUT / d).mkdir(parents=True)
 
     tables = original_priors(orig)
@@ -66,7 +64,9 @@ def main():
     yo = orig_rows[TARGET].to_numpy(float)
     XLf, XLtf = as_lgb_frame(X, categories, 0), as_lgb_frame(X_test, categories, 0)
 
-    fams = ["lgb_gamma", "xgb_gamma", "cat_tweedie", "lgb_gamma_orig"]
+    # XGBoost is left out: its NNLS blend weight was 0.000, and XGBoost 3.x model
+    # files do not load in the older XGBoost on Kaggle.
+    fams = ["lgb_gamma", "cat_tweedie", "lgb_gamma_orig"]
     oof = {f: np.zeros(len(y)) for f in fams}
     pred = {f: np.zeros(len(X_test)) for f in fams}
     iters = {f: [] for f in fams}
@@ -81,15 +81,6 @@ def main():
         m.booster_.save_model(str(OUT / "lgb_gamma" / f"fold{k}.txt"), num_iteration=m.best_iteration_)
         oof["lgb_gamma"][va], iters["lgb_gamma"] = m.predict(XL.iloc[va]), iters["lgb_gamma"] + [m.best_iteration_]
         pred["lgb_gamma"] += m.predict(XLt) / N_SPLITS
-
-        m = XGBRegressor(objective="reg:gamma", n_estimators=4000, learning_rate=0.03, max_depth=8,
-                         min_child_weight=8, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0,
-                         tree_method="hist", enable_categorical=True, random_state=SEED, n_jobs=-1,
-                         early_stopping_rounds=150)
-        m.fit(XL.iloc[tr], y[tr], eval_set=[(XL.iloc[va], y[va])], verbose=False)
-        m.get_booster()[: m.best_iteration + 1].save_model(str(OUT / "xgb_gamma" / f"fold{k}.ubj"))
-        oof["xgb_gamma"][va], iters["xgb_gamma"] = m.predict(XL.iloc[va]), iters["xgb_gamma"] + [m.best_iteration + 1]
-        pred["xgb_gamma"] += m.predict(XLt) / N_SPLITS
 
         m = CatBoostRegressor(loss_function="Tweedie:variance_power=1.9", iterations=2500, learning_rate=0.05,
                               depth=8, l2_leaf_reg=3, random_seed=SEED, od_type="Iter", od_wait=80,
@@ -129,7 +120,7 @@ def main():
     print("CV", json.dumps(cv, indent=1), "weights", dict(zip(fams, w.round(4))), flush=True)
 
     meta = {
-        "name": "Rental Price Gamma GBDT",
+        "name": "Rental Price GBDT: 5-Fold Models + Honest OOF",
         "competition": "playground-predict-rental-price",
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "n_splits": N_SPLITS,
@@ -140,14 +131,13 @@ def main():
         "feature_columns": list(X.columns),
         "families": {
             "lgb_gamma": "LightGBM, Gamma loss (log link)",
-            "xgb_gamma": "XGBoost, reg:gamma",
             "cat_tweedie": "CatBoost, Tweedie variance_power=1.9",
             "lgb_gamma_orig": f"LightGBM Gamma + original listings as extra rows (weight {ORIG_WEIGHT}, price <= {ORIG_CAP:g}, is_original flag)",
         },
         "best_iterations": iters,
         "blend_weights": dict(zip(fams, [float(v) for v in w])),
         "cv_rmse": cv,
-        "library_versions": {"lightgbm": lightgbm.__version__, "xgboost": xgboost.__version__,
+        "library_versions": {"lightgbm": lightgbm.__version__,
                              "catboost": catboost.__version__, "pandas": pd.__version__, "numpy": np.__version__},
         "post_processing": "predictions floored at 1.0; no other adjustment",
     }

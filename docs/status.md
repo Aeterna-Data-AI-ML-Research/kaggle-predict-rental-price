@@ -30,28 +30,50 @@ local CSV was uploaded. Kaggle's kernel version numbers run one ahead of the
 Goal update (2027-01-02): the aim is a top public notebook (votes, medals), so
 the public score in the title matters. Honest gains still come first.
 
-## Kaggle Model: Rental Price Gamma GBDT
+## Kaggle Model and OOF bank (published 2027-01-02)
 
-Published 2027-01-02: <https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt>
-(public, Apache 2.0, variation `Other/default`, version 1). It shows on the
-competition's Models tab once a public competition notebook uses it.
+**Model: "Rental Price GBDT: 5-Fold Models + Honest OOF"**
+<https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt> (public,
+Apache 2.0, variation `Other/default`, **version 2**; the slug keeps the old name).
 
-- Content: LightGBM Gamma, XGBoost Gamma, CatBoost Tweedie 1.9, LightGBM
-  Gamma + original rows, 5 KF42 folds each. Native formats only (no pickle),
-  plus `features.py`, `predict.py`, prior tables, `metadata.json`, README
-  model card with credits, LICENSE.
-- CV (reproduced exactly from the packaged files): lgb 102.392, xgb 102.622,
-  cat 102.323, lgb_orig 102.092, NNLS blend 101.959 (nested weights 101.990).
-- Build: `scripts/build_kaggle_model.py` (trains, saves to
-  `models/kaggle_model/`, round-trip check). Source: `model_pkg/rental_price_gbdt/`.
-- Inference notebook: `scripts/build_model_notebook.py` ->
-  `notebooks/rental-price-gbdt-model-inference/`
-  (`moranzavdi/rental-price-gamma-gbdt-kaggle-model-inference`). It reproduces
-  the OOF scores, then writes `submission.csv`.
+- Content: LightGBM Gamma, CatBoost Tweedie 1.9, LightGBM Gamma + original
+  rows, 5 KF42 folds each. Native formats only (no pickle), plus `features.py`,
+  `predict.py`, prior tables, `metadata.json`, README model card with credits,
+  LICENSE.
+- CV, reproduced exactly from the packaged files on Kaggle (LightGBM 4.6,
+  CatBoost 1.2.10): lgb 102.392, cat 102.323, lgb_orig 102.092; NNLS blend
+  101.959 (nested weights 101.990).
+- Version 1 also had XGBoost Gamma (OOF 102.622). XGBoost 3.5 model files do
+  not load in the older XGBoost on Kaggle (`map::at`; reproduced locally with
+  2.1.4, JSON and UBJ both fail). Its blend weight was 0.000, so version 2
+  drops it.
+- Build: `scripts/build_kaggle_model.py` -> `models/kaggle_model/` (gitignored),
+  round-trip check. Source: `model_pkg/rental_price_gbdt/`.
+- Inference notebook: "Rental Price GBDT: Honest OOF Model Inference"
+  (`moranzavdi/rental-price-gbdt-honest-oof-model-inference`, version 2,
+  COMPLETE). It reproduces the OOF scores, then writes `submission.csv`.
+  Built by `scripts/build_model_notebook.py`.
+- The competition Models tab lists hub models used by public competition
+  notebooks. It was still empty right after the inference run (indexing).
 - Rules check: public sharing is allowed (only private sharing is banned). The
   data is CC BY 4.0 and attributed; no competition rows are in the model.
-- Known nit: the README inside version 1's files still names the notebook
-  without a link. The model page description is current. Fix it in version 2.
+
+**Dataset: "Rental Price Honest KF42 OOF Bank"**
+<https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank>
+(public, CC BY 4.0).
+
+- 25 level-1 models (OOF + test `.npy`), `folds.npy`, id orders, `models.csv`,
+  README with usage, leak-safe stacking rules and credits. No stacks or blends,
+  no competition rows or labels.
+- Built by `scripts/build_oof_bank.py`, which checks ids and folds against
+  frozen KF42, drops near-duplicates and runs the nested-stack leak scan (all
+  passed; smallest per-fold residual 3.24).
+- Reference: nested NNLS over the 25 columns alone = 101.79.
+- Not added to the main stack: the same columns were already neutral there.
+
+Publishing lesson: to rename a Kaggle notebook, keep the **same `id`** in
+`kernel-metadata.json` and change only the title. Changing the id creates a new
+notebook (this happened once; the duplicate was deleted on the owner's OK).
 
 ## January 2, round 2: best-practice levers and a stacking leak
 
