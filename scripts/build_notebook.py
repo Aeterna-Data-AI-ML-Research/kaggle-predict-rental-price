@@ -45,12 +45,18 @@ output. No other author's predictions are used.
    XGBoost trains here.
 4. Stacks those models with our own leak-scanned OOF bank
    ([Rental Price Honest KF42 OOF Bank](https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank))
-   using nested non-negative least squares.
-5. Writes `/kaggle/working/submission.csv`.
+   using nested non-negative least squares, plus digit-ending correction
+   columns.
+5. Averages that stack with the stacks of two more fold splits
+   (`random_state=7` and `2027`), each fit on its own folds.
+6. Writes `/kaggle/working/submission.csv`.
 
 On the same frozen folds, the Gamma / Tweedie blend scores **102.06**.
-The nested stack of our own models scores about **101.65**.
-Version 17 scored **93.72** on the public leaderboard. Public leaderboard RMSE is much
+The nested stack of our own models scores **101.59** with digit corrections,
+and the average of the three split stacks scores **101.43**. Part of the
+3-split gain is a bagging effect that OOF shows more strongly than test.
+Version 19 scored **93.75** on the public leaderboard (version 17: 93.72;
+the 0.22 CV gain is within public-split noise). Public leaderboard RMSE is much
 lower than 5-fold CV because the public split is about 20% of test and looks
 like an easy draw. Model choice follows CV.
 

@@ -32,7 +32,7 @@ squared-error LightGBM scored 103.15 and Gamma LightGBM 102.18 (same features).
 - Raw OOF / test predictions from 25 level-1 models on the same folds, leak-scanned:
   [Rental Price Honest KF42 OOF Bank](https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank).
 - Full pipeline and stack:
-  [5-fold LightGBM XGBoost CatBoost](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72).
+  [5-fold LightGBM XGBoost CatBoost](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-75).
 
 ## Inputs and outputs
 
@@ -75,7 +75,7 @@ oof = model.oof_predict(train, folds, per_model=True)
 ```
 
 A complete example is the public notebook
-[5-fold LightGBM XGBoost CatBoost](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72).
+[5-fold LightGBM XGBoost CatBoost](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-75).
 It loads this model, checks each family's OOF score against this card, and
 stacks the predictions with public KF42 banks.
 

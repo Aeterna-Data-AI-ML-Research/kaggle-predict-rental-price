@@ -64,7 +64,7 @@ def file_resources(models: pd.DataFrame) -> list[dict]:
          "description": f"The test.csv id column ({N_TEST:,} values) in the row order every test_*.npy file uses."},
         {"path": "models.csv",
          "description": "One row per model: family, loss or target, features, notes, OOF RMSE and leak-scan residual.",
-         "schema": {"fields": [{"name": n, "type": t, "description": d} for n, t, d in MODELS_CSV_COLUMNS]}},
+         "schema": {"fields": [{"name": n, "description": d} for n, _, d in MODELS_CSV_COLUMNS]}},  # Kaggle keeps its own types,
         {"path": "README.md", "description": "The dataset card: file list, model table, usage code, stacking rules and credits."},
     ]
     for r in models.itertuples():

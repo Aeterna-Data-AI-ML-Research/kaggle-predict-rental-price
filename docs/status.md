@@ -4,8 +4,8 @@ Date: 2027-01-02
 Competition: Predict Rental Price  
 Metric: RMSE, lower is better  
 Frozen CV: `KFold(5, shuffle=True, random_state=42)`  
-Current public score: **93.72** (ours-only; best ever 93.28 with other authors' banks, v15)  
-Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.72](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72)
+Current public score: **93.75** (v19, ours-only, best CV 101.425; v17 93.72; best ever 93.28 with other authors' banks, v15)  
+Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.75](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-75)
 
 Public leaderboard scores sit about 8 points below 5-fold CV on this dataset.
 The public split is about 20% of test. Model choice follows CV. The final
@@ -23,9 +23,11 @@ ranking uses the other 80%.
 | v14 | v12 minus leaking `grd_stack`, NNLS stack, honest-score section | failed on Kaggle: goodpjw dataset lost `pair_p18.npy` in a new version | none |
 | v15 | v14 with the goodpjw locator file changed to `oof_bag_p12.npy` | 101.174 (ridge reference 101.24) | **93.28** |
 | v17 | **Ours only**: own model (Kaggle Model v3) + own OOF bank v2 (31 models), other 6 banks removed, nested NNLS | 101.649 | **93.72** |
+| v19 | Ours only, bank v3: + anchor model, + digit-ending corrections, mean of 3 per-split stacks (KF 42 / 7 / 2027) | 101.425 (split 42 alone 101.594) | **93.75** |
 
 v18 is v17 with the title changed to `| LB 93.72` (same id, vote kept; slug
-is now `...-lb-93-72`). Decision (user, 2027-01-02): the notebook uses only our
+is now `...-lb-93-72`). Decision (user, 2027-01-02, v19): keep the better-CV v19 (93.75) over v17
+(93.72) and retitle to `| LB 93.75`. Decision (user, 2027-01-02): the notebook uses only our
 own model and dataset, accepting a worse public score than 93.28, so every
 stacked column is ours and reproducible.
 
@@ -406,15 +408,38 @@ This project did **not** apply that lean. The current public score is **93.68**.
 A public **92** from that method would be a public-list score, not a better
 model for the private 80%.
 
-## Current submitted recipe
+## Current submitted recipe (v19)
 
 1. Load LightGBM, CatBoost and LightGBM + original rows from our Kaggle Model;
    train XGBoost on the frozen folds.
-2. Load our own OOF bank v2 (31 leak-scanned models). No other author's
+2. Load our own OOF bank v3 (32 leak-scanned models). No other author's
    predictions.
-3. Fit nested NNLS (weights >= 0, signed intercept), weights per fold from the
-   other four folds.
-4. Write `submission.csv` from the notebook.
+3. Add 6 digit-ending correction columns (endings of dist, metro_dist, the two
+   indexes, lng, lat; k=3 digits; base `lgb_gamma_rows_w025`; residual means
+   from the other folds only, shrink 200). Signed weights.
+4. Fit nested NNLS (model weights >= 0; corrections and intercept signed).
+5. Stack the 8 split models of KF seeds 7 and 2027 on their own folds; average
+   the three split stacks with equal weights.
+6. Write `submission.csv` from the notebook.
+
+## January 2, round 3: closing the ours-only gap
+
+Base: bank v2 nested NNLS 101.648 (v17).
+
+| Lever | Nested OOF | Verdict |
+|---|---:|---|
+| Digit-ending corrections k=1 / 2 / 3 (scrambled control 101.645 / 101.665 / 101.667) | 101.647 / 101.617 / **101.609** | **kept k=3** (optimism about 0.005-0.01) |
+| Mixture density NN (3 log-normal components, single 103.03) | 101.615 with corrections (vs 101.609) | dead end |
+| Rich MDN (counts / place / digits inputs) | worse on folds 0-1, stopped | dead end |
+| `anchor_lgb_gamma`: LightGBM on original listings only (single 111.12) | **101.590** | **kept** |
+| anchor Tweedie 1.7 / LightGBM Tweedie 1.45, 1.7 / XGBoost raw + rows | 101.591 / 101.590 / 101.588 / 101.595 | noise, not kept |
+| Geo location memory (exact-coordinate and kNN stats of original listings) | 101.598 / 101.594 | dead end |
+| 3-split averaging: 8 models retrained on KF seeds 7 and 2027, stacked per split, equal-weight mean | 8-col stacks 101.655 / 101.522 / 101.544 -> mean 101.468; with the full split-42 stack **101.424** | **kept**; OOF overstates the test gain (bagging) |
+
+Dataset: usability 6.47 -> 10.0 (cover image, file and column descriptions,
+sources, update frequency). Column descriptions of `models.csv` had to be
+saved in Kaggle's editor: the metadata API kept the file descriptions but not
+the column ones.
 
 The notebook credits the authors whose ideas our models use, and thanks the
 banks stacked up to v16.
@@ -426,9 +451,8 @@ smaller stack (kept as the v12 bank choice; column pruning dropped).
 
 Still open:
 
-- close the ours-only gap with stronger own models (the finished-blend columns
-  of other banks were worth about 0.5); candidates: 3-split averaging like
-  Abishek, digit-ending corrections measured on other folds, a price-focused NN
+- a 4th / 5th split (seed 99 running) for the 8 split models
+- retrain more bank models on the extra splits (xgb, refit, NN)
 
 - when adding any public bank, run `src/exp_leak_scan.py`: never stack a
   ready-made stack next to its own inputs

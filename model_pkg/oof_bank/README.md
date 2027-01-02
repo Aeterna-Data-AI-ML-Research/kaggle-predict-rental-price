@@ -136,7 +136,7 @@ no hand edits. Test predictions are the plain average of the 5 fold models.
   models themselves, with a loader
   (<https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt>).
 - Notebook "5-fold LightGBM XGBoost CatBoost": the full pipeline and stack
-  (<https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72>).
+  (<https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-75>).
 
 ## Credits and license
 
