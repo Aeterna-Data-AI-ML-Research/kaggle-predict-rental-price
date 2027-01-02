@@ -4,8 +4,8 @@ Date: 2027-01-02
 Competition: Predict Rental Price  
 Metric: RMSE, lower is better  
 Frozen CV: `KFold(5, shuffle=True, random_state=42)`  
-Current public score: **93.28**  
-Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.28](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28)
+Current public score: **93.72** (ours-only; best ever 93.28 with other authors' banks, v15)  
+Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.72](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72)
 
 Public leaderboard scores sit about 8 points below 5-fold CV on this dataset.
 The public split is about 20% of test. Model choice follows CV. The final
@@ -22,6 +22,12 @@ ranking uses the other 80%.
 | v12 | Stack without Roman KF42 and Vedant `more/`, + original-rows LightGBM | 100.86 (local 100.84; leak-free about 101.2) | **93.68** |
 | v14 | v12 minus leaking `grd_stack`, NNLS stack, honest-score section | failed on Kaggle: goodpjw dataset lost `pair_p18.npy` in a new version | none |
 | v15 | v14 with the goodpjw locator file changed to `oof_bag_p12.npy` | 101.174 (ridge reference 101.24) | **93.28** |
+| v17 | **Ours only**: own model (Kaggle Model v3) + own OOF bank v2 (31 models), other 6 banks removed, nested NNLS | 101.649 | **93.72** |
+
+v18 is v17 with the title changed to `| LB 93.72` (same id, vote kept; slug
+is now `...-lb-93-72`). Decision (user, 2027-01-02): the notebook uses only our
+own model and dataset, accepting a worse public score than 93.28, so every
+stacked column is ours and reproducible.
 
 All scores came from the public notebook output (Kaggle kernel versions). No
 local CSV was uploaded. Kaggle's kernel version numbers run one ahead of the
@@ -31,6 +37,31 @@ Goal update (2027-01-02): the aim is a top public notebook (votes, medals), so
 the public score in the title matters. Honest gains still come first.
 
 ## Kaggle Model and OOF bank (published 2027-01-02)
+
+**OOF bank v2 (2027-01-02):** 6 new level-1 models, each kept only if it
+lowered the nested NNLS score of the bank alone (101.794 -> 101.648 together).
+Scripts `src/exp_bank2.py`, `src/exp_bank3.py`.
+
+| Model | Single OOF | Bank v1 + this column |
+|---|---:|---:|
+| target encoding of exact values (`b3_lgb_te`) | 102.122 | **101.708** kept |
+| city specialists (`b3_lgb_city`) | 102.310 | **101.711** kept |
+| position in city (`b2_lgb_place`) | 101.995 | 101.765 kept |
+| counts + place + digits (`b2_lgb_all`) | 102.129 | 101.770 kept |
+| value counts (`b2_lgb_counts`) | 102.075 | 101.780 kept |
+| place, 127 leaves, refit on full fold, 3 seeds | 102.069 | 101.780 kept |
+| trailing digits alone | 102.270 | 101.794 dropped |
+| refit on full fold, no new features (2 variants) | 102.02-102.10 | 101.794-101.795 dropped |
+| soft 24-band classifier | 106.751 | 101.809 dropped |
+
+None of these move the old full stack with other authors' banks (101.172).
+The gap to that stack is mostly Naji's and Abishek's finished blends (each
+-0.5 to -0.6 on top of our bank alone).
+
+The separate inference notebook was deleted; the main notebook now loads
+LightGBM, CatBoost and LightGBM + original rows from the Kaggle Model
+(`TRAIN_FROM_SCRATCH = False`, with a train fallback). XGBoost still trains in
+the notebook (XGBoost 3.5 files do not load in Kaggle's XGBoost).
 
 **Model: "Rental Price GBDT: 5-Fold Models + Honest OOF"**
 <https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt> (public,
@@ -377,12 +408,16 @@ model for the private 80%.
 
 ## Current submitted recipe
 
-1. Train the three own models on the frozen folds.
-2. Load the public KF42 banks listed above.
-3. Fit nested ridge with `alpha=10000`.
+1. Load LightGBM, CatBoost and LightGBM + original rows from our Kaggle Model;
+   train XGBoost on the frozen folds.
+2. Load our own OOF bank v2 (31 leak-scanned models). No other author's
+   predictions.
+3. Fit nested NNLS (weights >= 0, signed intercept), weights per fold from the
+   other four folds.
 4. Write `submission.csv` from the notebook.
 
-The notebook credits the public authors and datasets it uses.
+The notebook credits the authors whose ideas our models use, and thanks the
+banks stacked up to v16.
 
 ## Next honest checks
 
@@ -390,6 +425,10 @@ Done on January 2: original rows (kept), seed averaging (no stack gain),
 smaller stack (kept as the v12 bank choice; column pruning dropped).
 
 Still open:
+
+- close the ours-only gap with stronger own models (the finished-blend columns
+  of other banks were worth about 0.5); candidates: 3-split averaging like
+  Abishek, digit-ending corrections measured on other folds, a price-focused NN
 
 - when adding any public bank, run `src/exp_leak_scan.py`: never stack a
   ready-made stack next to its own inputs

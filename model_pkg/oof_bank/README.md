@@ -1,6 +1,6 @@
 # Rental Price Honest KF42 OOF Bank
 
-Out-of-fold (OOF) and test predictions from **25 level-1 models** for the
+Out-of-fold (OOF) and test predictions from **31 level-1 models** for the
 Kaggle Playground competition **Predict Rental Price** (RMSE). Every model was
 trained on the same frozen folds, `KFold(n_splits=5, shuffle=True,
 random_state=42)`, the split most public banks here use, so you can stack
@@ -25,14 +25,20 @@ Every column was checked for the nested-stack pattern described below.
 |---|---|---|---:|
 | `lgb_gamma_rows_seeds5` | LightGBM, 5 seeds | Gamma, + original rows | **101.899** |
 | `lgb_gamma_rows_w025` | LightGBM | Gamma, + original rows (w 0.25) | 101.971 |
+| `lgb_gamma_place_rows` | LightGBM | Gamma, + position in the city, + original rows (v2) | 101.995 |
 | `lgb_gamma_rows_w05` | LightGBM | Gamma, + original rows (w 0.5) | 101.982 |
 | `lgb_gamma_rows_w1` | LightGBM | Gamma, + original rows (w 1.0) | 102.025 |
 | `lgb_gamma_rows_w05_sefa` | LightGBM | Gamma, + original rows, 2 extra features | 102.033 |
 | `lgb_gamma_ratio_rows` | LightGBM | Gamma on price / prior, + original rows | 102.129 |
 | `cat_tweedie_rows_w025` | CatBoost | Tweedie 1.9, + original rows | 102.156 |
 | `lgb_gamma` | LightGBM | Gamma | 102.176 |
+| `lgb_gamma_place_refit3_rows` | LightGBM, 3 seeds | Gamma, position in city, refit on full training part (v2) | 102.069 |
+| `lgb_gamma_counts_rows` | LightGBM | Gamma, + value counts, + original rows (v2) | 102.075 |
+| `lgb_gamma_target_enc_rows` | LightGBM | Gamma, + cross-fitted target encoding of exact values (v2) | 102.122 |
+| `lgb_gamma_counts_place_digits_rows` | LightGBM | Gamma, + counts, position, trailing digits (v2) | 102.129 |
 | `lgb_gamma_sefa` | LightGBM | Gamma, 2 extra features | 102.202 |
 | `xgb_gamma_rows_w025` | XGBoost | `reg:gamma`, + original rows | 102.304 |
+| `lgb_gamma_city_specialists` | LightGBM | Gamma, one model per city (v2) | 102.310 |
 | `cat_tweedie` | CatBoost | Tweedie 1.9 | 102.399 |
 | `xgb_gamma` | XGBoost | `reg:gamma` | 102.528 |
 | `cat_rmse` | CatBoost | RMSE | 102.843 |
@@ -49,8 +55,12 @@ Every column was checked for the nested-stack pattern described below.
 | `ga2m_pairs` | GA2M (ridge) | log price, pairwise crosses | 104.645 |
 | `knn50_city` | KNN | log price, k = 50 per city | 108.164 |
 
-A nested non-negative least-squares stack over these 25 columns alone scores
-**101.79**, with weights fit on the other four folds. Weaker columns are
+A nested non-negative least-squares stack over these 31 columns alone scores
+**101.65** (version 1, 25 columns: 101.79), with weights fit on the other four
+folds. The six v2 models were added because each one lowered that nested
+score; the city specialists and target encoding helped most. Tried and left
+out because they did not help: a soft price-band classifier, trailing-digit
+features alone, and refits without new features. Weaker columns are
 included on purpose: different losses and model families help a stack even
 when they score worse alone.
 
@@ -108,7 +118,7 @@ no hand edits. Test predictions are the plain average of the 5 fold models.
   models themselves, with a loader
   (<https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt>).
 - Notebook "5-fold LightGBM XGBoost CatBoost": the full pipeline and stack
-  (<https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28>).
+  (<https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72>).
 
 ## Credits and license
 
@@ -123,6 +133,11 @@ no hand edits. Test predictions are the plain average of the 5 fold models.
   Tharun Edirisinghe, Marc Maldonado Lorca, OneTwoNet, Sadam Torres, Takayuki
   and Denys Pugovkin. Original listings as extra rows and the two extra
   features (`beds_x_cap`, `attr_rest_ratio`) follow Sefa Çiçek.
+- Ideas behind the v2 models (code written from scratch, no predictions
+  reused): city specialists follow monya1; position-in-city and value-count
+  features and refitting on the full training part follow goodpjw2008 and
+  Abishek Sridharan; target encoding of exact values follows GenerateRealData
+  and Abishek Sridharan.
 - The KF42 public-bank convention follows GenerateRealData, Vedant Singhal,
   monya1, goodpjw2008 and Abishek Sridharan.
 - License: CC BY 4.0. Please credit this dataset if you use it.

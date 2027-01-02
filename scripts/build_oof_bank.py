@@ -57,6 +57,13 @@ BANK = [
     ("mlp_gamma", "npy:nn_gamma_mlp", "MLP", "Gamma deviance", PRI + ", quantile-transformed, embeddings", "3 seeds"),
     ("nn_two_domain", "npy:nn_two_domain", "MLP", "Gamma deviance, competition head + original head", PRI, "original rows weight 0.5"),
     ("ga2m_pairs", "npy:ga2m_pair_a3.0", "GA2M (ridge)", "ridge on log price, smearing", "binned mains + all pairwise crosses + city x lng x lat grid", ""),
+    # v2: model types the v1 bank lacked (ideas credited in the README; code written from scratch)
+    ("lgb_gamma_counts_rows", "npy:b2_lgb_counts", "LightGBM", "Gamma", PRI + " + value counts over train+test", ROWS + ", weight 0.25"),
+    ("lgb_gamma_place_rows", "npy:b2_lgb_place", "LightGBM", "Gamma", PRI + " + position in the city (percentile, offset from city median)", ROWS + ", weight 0.25"),
+    ("lgb_gamma_counts_place_digits_rows", "npy:b2_lgb_all", "LightGBM", "Gamma", PRI + " + value counts + position in the city + trailing digits", ROWS + ", weight 0.25"),
+    ("lgb_gamma_place_refit3_rows", "npy:b2_lgb_refit_place", "LightGBM", "Gamma", PRI + " + position in the city", ROWS + ", weight 0.25; 127 leaves; rounds from an 8% inner holdout, refit on the full training part, 3 seeds"),
+    ("lgb_gamma_city_specialists", "npy:b3_lgb_city", "LightGBM", "Gamma", PRI, "one model per city, with that city's original rows (weight 0.25)"),
+    ("lgb_gamma_target_enc_rows", "npy:b3_lgb_te", "LightGBM", "Gamma", PRI + " + cross-fitted target encoding (log price) of exact coordinates, distances, indexes", ROWS + ", weight 0.25; encoding fit inside the training part only (inner 5-fold)"),
 ]
 
 

@@ -67,7 +67,7 @@ The submission path is the public Kaggle notebook only.
 
 | Field | Current value |
 |---|---|
-| id | `moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28` |
+| id | `moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-72` |
 | title | `5-fold LightGBM XGBoost CatBoost \| LB 93.28` |
 | local builder | `scripts/build_notebook.py` |
 | local notebook | `notebooks/s7e1-cv-first-gbdt-blend/s7e1-rental-price-cv-first-gbdt-blend.ipynb` |

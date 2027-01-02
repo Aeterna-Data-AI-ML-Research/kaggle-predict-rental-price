@@ -25,9 +25,9 @@ Playground Series S7E1: predict short-term rental `price` in 10 European cities.
 The metric is RMSE.
 
 This notebook is the competition submission path for this project. It trains
-from the competition files, stacks public out-of-fold banks on the same frozen
+from the competition files, stacks **only our own models** on the same frozen
 folds, writes `submission.csv`, and is meant to be scored from this notebook's
-output.
+output. No other author's predictions are used.
 
 ## What it does
 
@@ -36,16 +36,21 @@ output.
    ([Gyódi & Nawaro, 2021](https://doi.org/10.5281/zenodo.4446043),
    republished as
    [European Short-Term Rental Prices - Original Data](https://www.kaggle.com/datasets/aaravagarwal411/rental-prices-europe-original)).
-3. Trains LightGBM and XGBoost with a Gamma loss, CatBoost with Tweedie
+3. Uses four models on frozen `KFold(5, shuffle=True, random_state=42)`:
+   LightGBM and XGBoost with a Gamma loss, CatBoost with Tweedie
    (`variance_power=1.9`), and a second Gamma LightGBM that also learns from
-   the original listings as extra rows (weight 0.25, flagged), on frozen
-   `KFold(5, shuffle=True, random_state=42)`.
-4. Stacks those models with public KF42 out-of-fold banks using nested
-   non-negative least squares.
+   the original listings as extra rows (weight 0.25, flagged). Three of them
+   load from our public Kaggle Model
+   [Rental Price GBDT: 5-Fold Models + Honest OOF](https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt);
+   XGBoost trains here.
+4. Stacks those models with our own leak-scanned OOF bank
+   ([Rental Price Honest KF42 OOF Bank](https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank))
+   using nested non-negative least squares.
 5. Writes `/kaggle/working/submission.csv`.
 
 On the same frozen folds, the Gamma / Tweedie blend scores **102.06**.
-The nested public stack scores about **101.18**. Public leaderboard RMSE is much
+The nested stack of our own models scores about **101.65**.
+Version 17 scored **93.72** on the public leaderboard. Public leaderboard RMSE is much
 lower than 5-fold CV because the public split is about 20% of test and looks
 like an easy draw. Model choice follows CV.
 
@@ -60,12 +65,21 @@ like an easy draw. Model choice follows CV.
   only to confirm that a CV gain is real.
 - **Stack weights are nested.** For each fold, the weights come from the other
   four folds only.
-- **Suspect inputs are removed, even when they look good on CV.** Two public
-  banks, a group-effect column and a leaking stack column improved CV but
-  did not carry over to test, so they were dropped (see Notes).
+- **Only our own predictions.** Every stacked column comes from a model we
+  trained on these folds and published with its code, so every number here can
+  be reproduced end to end.
+- **Suspect inputs are removed, even when they look good on CV.** Earlier
+  versions found a leaking nested-stack column and neighbour-residual columns
+  in public banks; they improved CV but not test (see Notes).
 - **The submitted file is the model.** `submission.csv` is the stack output,
   with no manual shifts or hand edits. The only post-processing is a floor of
   1 on predicted prices.
+
+Reusable pieces from this notebook:
+- [Rental Price GBDT: 5-Fold Models + Honest OOF](https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt):
+  the fold models with a loader and a model card.
+- [Rental Price Honest KF42 OOF Bank](https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank):
+  OOF / test predictions from our leak-scanned level-1 models on the same folds.
 
 Competition data stay on Kaggle. This notebook does not redistribute
 `train.csv` or `test.csv`.
@@ -85,18 +99,19 @@ price, so a log-link loss fits the RMSE metric better than raw squared error.
 - [Takayuki: Tweedie power, Gamma/Tweedie in XGBoost and CatBoost](https://www.kaggle.com/code/takayuki0127/rental-price-ps-2027-1-tweedie-power-gamma-xg)
 - [Denys Pugovkin: Gamma vs L2 on shared folds](https://www.kaggle.com/code/denpugovkin/rental-price-gamma-vs-l2-on-shared-folds)
 
-The public stack uses shared out-of-fold and test predictions on the same
-frozen folds. Nested stack weights come from the other four folds only.
+Ideas behind some of our own bank models (all code written from scratch, no
+predictions reused):
 
-- [GenerateRealData: 33 models, frozen folds](https://www.kaggle.com/datasets/generaterealdata/s7e1-rental-price-oof-library) (CC0)
-- [Abishek Sridharan: 44 models, 3 splits](https://www.kaggle.com/datasets/abishek9324/predict-rental-price-s7e1-oof-3-splits) (Apache 2.0). This notebook uses the split-42 blend, the 3-split mean blend, and the digit / original-listing correction columns.
-- [Vedant Singhal: rental price OOF bank](https://www.kaggle.com/datasets/vedant26s/rental-price-oof-bank) (CC BY 4.0), top-level models only
-- [Alen Sheriyazdanov / monya1: KF42 CatBoost and NN](https://www.kaggle.com/datasets/monya1/s7e1-own-kf42-soft-bands-catboost-nn) (CC BY 4.0)
-- Original listings as extra training rows follow [Sefa Çiçek](https://www.kaggle.com/code/sefacicek46/lb-92-08-top-1-missing-signals-private-lb-warning).
-- [goodpjw2008: power-loss GBDT and two-domain NN](https://www.kaggle.com/datasets/goodpjw2008/s7e1-power-loss-two-domain-oof) (CC BY 4.0)
-- [Naji: OOF and test predictions](https://www.kaggle.com/datasets/najiama/oof-and-test-predictions-rental-price)
-- Digit and original-listing corrections follow [Omralinov Tamerlan](https://www.kaggle.com/code/omralinovtllama/rental-price-deep-eda-strongest-baselines), as released by Abishek.
-- Nested public stacking on these banks was shown by [Abishek Sridharan](https://www.kaggle.com/code/abishek9324/s7e1-114-public-models-what-does-the-blend-need) and [GenerateRealData](https://www.kaggle.com/code/generaterealdata/rental-price-33-models-what-helped-lb-93-56).
+- Original listings as extra training rows: [Sefa Çiçek](https://www.kaggle.com/code/sefacicek46/lb-92-08-top-1-missing-signals-private-lb-warning).
+- Soft price-band classifiers and city specialists: [Alen Sheriyazdanov / monya1](https://www.kaggle.com/datasets/monya1/s7e1-own-kf42-soft-bands-catboost-nn).
+- Position-in-city and value-count features, refit on the full training part: [goodpjw2008](https://www.kaggle.com/code/goodpjw2008/s7e1-power-loss-gbdt-two-domain-nn-lb-93-42) and [Abishek Sridharan](https://www.kaggle.com/datasets/abishek9324/predict-rental-price-s7e1-oof-3-splits).
+- Target encoding of exact values: [GenerateRealData](https://www.kaggle.com/datasets/generaterealdata/s7e1-rental-price-oof-library).
+- Nested stacking on frozen folds was shown by [Abishek Sridharan](https://www.kaggle.com/code/abishek9324/s7e1-114-public-models-what-does-the-blend-need) and [GenerateRealData](https://www.kaggle.com/code/generaterealdata/rental-price-33-models-what-helped-lb-93-56).
+
+Earlier versions (up to 16) also stacked other authors' public OOF banks
+(GenerateRealData, Abishek Sridharan, Vedant Singhal, monya1, goodpjw2008, Naji)
+and reached a public 93.28. Thank you to all of them. From version 17 the
+notebook uses only our own models so that every column is reproducible here.
 
 I re-tested the stack on this notebook's frozen folds before changing the
 submitted file. Extra public ideas that did **not** beat the stack here were
@@ -274,16 +289,64 @@ print("n_features", X.shape[1])
 print(X.head(2))
 """
     ),
-    md("## Frozen 5-fold Gamma / Tweedie models"),
+    md("""## Frozen 5-fold Gamma / Tweedie models
+
+LightGBM Gamma, CatBoost Tweedie and LightGBM + original rows load from the
+public Kaggle Model
+[Rental Price GBDT: 5-Fold Models + Honest OOF](https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt):
+the same features, parameters and folds, trained once and saved in each
+library's native format. Fold k's model scores only fold k's rows, so the OOF
+predictions stay honest. XGBoost is trained here, because XGBoost 3.x model
+files do not load in Kaggle's XGBoost. Set `TRAIN_FROM_SCRATCH = True` to train
+all four families in this notebook instead (about 25 minutes on CPU).
+"""),
     code(
-        """kf = KFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+        """TRAIN_FROM_SCRATCH = False
+
+kf = KFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
 folds = np.empty(len(train), dtype=np.int8)
+for fold, (_, va) in enumerate(kf.split(X)):
+    folds[va] = fold
 oof = {name: np.zeros(len(X)) for name in ["lgb", "xgb", "cat", "lgb_orig"]}
 pred_test = {name: np.zeros(len(X_test)) for name in ["lgb", "xgb", "cat", "lgb_orig"]}
 
+model_dirs = sorted(Path("/kaggle/input").rglob("metadata.json")) if Path("/kaggle/input").exists() else []
+model_dirs = [p.parent for p in model_dirs if "rental-price-gamma-gbdt" in str(p)]
+if not TRAIN_FROM_SCRATCH and not model_dirs:
+    print("Kaggle Model not attached: training all families here")
+    TRAIN_FROM_SCRATCH = True
+
+if not TRAIN_FROM_SCRATCH:
+    import sys
+    MODEL_DIR = model_dirs[0]
+    sys.path.insert(0, str(MODEL_DIR))
+    from predict import RentalPriceModel
+
+    gbdt = RentalPriceModel(MODEL_DIR)
+    parts_oof = gbdt.oof_predict(train, folds, per_model=True)
+    parts_test = gbdt.predict(test, per_model=True)
+    for ours, theirs in [("lgb", "lgb_gamma"), ("cat", "cat_tweedie"), ("lgb_orig", "lgb_gamma_orig")]:
+        oof[ours], pred_test[ours] = parts_oof[theirs], parts_test[theirs]
+        card = gbdt.meta["cv_rmse"][theirs]
+        print(f"{ours:9s} loaded from {MODEL_DIR.name}: OOF {rmse(y, oof[ours]):.5f} (model card {card:.5f})")
+        assert abs(rmse(y, oof[ours]) - card) < 1e-3, ours
+
 for fold, (tr, va) in enumerate(kf.split(X)):
-    folds[va] = fold
     print(f"\\n===== fold {fold} =====")
+
+    xgb = XGBRegressor(
+        objective="reg:gamma", n_estimators=4000, learning_rate=0.03, max_depth=8,
+        min_child_weight=8, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0,
+        tree_method="hist", enable_categorical=True, random_state=SEED, n_jobs=-1,
+        early_stopping_rounds=150,
+    )
+    xgb.fit(X_lgb.iloc[tr], y[tr], eval_set=[(X_lgb.iloc[va], y[va])], verbose=False)
+    oof["xgb"][va] = xgb.predict(X_lgb.iloc[va])
+    pred_test["xgb"] += xgb.predict(X_test_lgb) / N_SPLITS
+    print("xgb", rmse(y[va], oof["xgb"][va]), "best", xgb.best_iteration)
+
+    if not TRAIN_FROM_SCRATCH:
+        continue
 
     lgb = LGBMRegressor(
         objective="gamma", n_estimators=4000, learning_rate=0.05, num_leaves=63,
@@ -299,17 +362,6 @@ for fold, (tr, va) in enumerate(kf.split(X)):
     oof["lgb"][va] = lgb.predict(X_lgb.iloc[va])
     pred_test["lgb"] += lgb.predict(X_test_lgb) / N_SPLITS
     print("lgb", rmse(y[va], oof["lgb"][va]), "best", lgb.best_iteration_)
-
-    xgb = XGBRegressor(
-        objective="reg:gamma", n_estimators=4000, learning_rate=0.03, max_depth=8,
-        min_child_weight=8, subsample=0.8, colsample_bytree=0.8, reg_lambda=2.0,
-        tree_method="hist", enable_categorical=True, random_state=SEED, n_jobs=-1,
-        early_stopping_rounds=150,
-    )
-    xgb.fit(X_lgb.iloc[tr], y[tr], eval_set=[(X_lgb.iloc[va], y[va])], verbose=False)
-    oof["xgb"][va] = xgb.predict(X_lgb.iloc[va])
-    pred_test["xgb"] += xgb.predict(X_test_lgb) / N_SPLITS
-    print("xgb", rmse(y[va], oof["xgb"][va]), "best", xgb.best_iteration)
 
     cat = CatBoostRegressor(
         loss_function="Tweedie:variance_power=1.9", iterations=2500,
@@ -349,7 +401,7 @@ for name in oof:
     print(f"OOF {name}: {rmse(y, oof[name]):.5f}")
 """
     ),
-    md("## Nested non-negative stack of public KF42 banks"),
+    md("## Nested non-negative stack of our own models"),
     code(
         """members_oof = []
 members_test = []
@@ -400,54 +452,27 @@ print(f"own blend weights lgb={w_lgb:.2f} xgb={w_xgb:.2f} cat={w_cat:.2f}")
 print(f"own blend OOF RMSE {own_cv:.5f}")
 add_member("own_blend", own_oof, own_test)
 
-# Roman M's KF42 columns and Vedant's more/ bank are left out in version 12.
-# Their OOF rows show a neighbour-residual pattern that did not carry over to
-# test (see Notes), and dropping them also lowers nested CV (100.90 -> 100.84).
+# Our own OOF bank: level-1 models on the same frozen folds, leak-scanned.
+# https://www.kaggle.com/datasets/moranzavdi/rental-price-honest-kf42-oof-bank
+bank = find_dir("models.csv", "honest-kf42-oof-bank")
+assert np.array_equal(np.load(bank / "folds.npy"), folds), "bank folds differ"
+assert np.array_equal(np.load(bank / "train_ids.npy"), train[ID_COL].to_numpy())
+assert np.array_equal(np.load(bank / "test_ids.npy"), test[ID_COL].to_numpy())
+add_npy_bank(bank, "bank_")
+print(pd.read_csv(bank / "models.csv")[["name", "family", "oof_rmse"]].to_string(index=False))
 
-# GenerateRealData's ready stack (stack_oof.npy) is left out in version 14.
-# Its OOF is a nested stack of the 32 models below: on each fold it is an exact
-# linear mix of them, with weights fit on the other four folds. Stacking it next
-# to its own inputs leaks those folds' labels back in (about 0.37 of fake CV).
-grd = find_dir("stack_oof.npy", "s7e1-rental-price-oof-library")
-add_npy_bank(grd, "grd_")
+A = np.column_stack(members_oof)
+T = np.column_stack(members_test)
+print("stack columns", A.shape[1])
 
-add_npy_bank(find_dir("folds.npy", "rental-price-oof-bank"), "ved_")
-add_npy_bank(find_dir("folds_kf42.npy", "s7e1-own-kf42-soft-bands-catboost-nn"), "monya_")
-add_npy_bank(find_dir("oof_bag_p12.npy", "s7e1-power-loss-two-domain-oof"), "pjw_")
-
-naji_dir = find_dir("oof_blend_01.csv", "oof-and-test-predictions-rental-price")
-naji_oof = pd.read_csv(naji_dir / "oof_blend_01.csv")
-naji_test = pd.read_csv(naji_dir / "test_blend_01.csv")
-assert np.array_equal(naji_oof[ID_COL].to_numpy(), train[ID_COL].to_numpy())
-assert np.array_equal(naji_test[ID_COL].to_numpy(), test[ID_COL].to_numpy())
-add_member("naji_blend", naji_oof[TARGET], naji_test[TARGET])
-
-abi = find_dir("blend_oof.parquet", "predict-rental-price-s7e1-oof-3-splits")
-abi_folds = pd.read_parquet(abi / "folds.parquet")
-assert np.array_equal(abi_folds[ID_COL].to_numpy(), train[ID_COL].to_numpy())
-assert np.array_equal(abi_folds["fold_42"].to_numpy(), folds)
-abi_blend_oof = pd.read_parquet(abi / "blend_oof.parquet")
-abi_blend_test = pd.read_parquet(abi / "blend_test.parquet")
-add_member("abi_blend_42", abi_blend_oof["split_42"], abi_blend_test["split_42"])
-add_member("abi_blend_mean", abi_blend_oof["mean"], abi_blend_test["mean"])
-
-corr_oof = pd.read_parquet(abi / "corrections_oof.parquet")
-corr_test = pd.read_parquet(abi / "corrections_test.parquet")
-corr_cols = [c for c in corr_oof.columns if c.endswith("__42")]
-
-A = np.column_stack(members_oof + [corr_oof[c].to_numpy(float) for c in corr_cols])
-T = np.column_stack(members_test + [corr_test[c].to_numpy(float) for c in corr_cols])
-print("stack columns", A.shape[1], "models", len(member_names), "corrections", len(corr_cols))
-
-# Non-negative least squares: model weights >= 0, correction columns and the
-# intercept may take either sign. Weights for each fold come from the other four.
+# Non-negative least squares: weights >= 0, the intercept may take either sign.
+# Weights for each fold come from the other four folds only.
 n_models = len(member_names)
 
 
 def design(M):
-    C = M[:, n_models:]
     one = np.ones((len(M), 1))
-    return np.column_stack([M[:, :n_models], C, -C, one, -one])
+    return np.column_stack([M, one, -one])
 
 
 stack_oof = np.zeros(len(train))
@@ -460,7 +485,7 @@ for fold in range(N_SPLITS):
     weights.append(w[:n_models])
     stack_oof[va] = design(A[va]) @ w
     stack_test += design(T) @ w / N_SPLITS
-    # reference only: the ridge stack used up to version 13
+    # reference only: plain ridge on the same columns
     ridge_oof[va] = Ridge(alpha=10000.0).fit(A[tr], y[tr]).predict(A[va])
 stack_oof = np.clip(stack_oof, 1.0, None)
 stack_test = np.clip(stack_test, 1.0, None)
