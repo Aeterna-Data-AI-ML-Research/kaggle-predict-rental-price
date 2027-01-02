@@ -67,8 +67,8 @@ The submission path is the public Kaggle notebook only.
 
 | Field | Current value |
 |---|---|
-| id | `moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-68` |
-| title | `5-fold LightGBM XGBoost CatBoost \| LB 93.68` |
+| id | `moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28` |
+| title | `5-fold LightGBM XGBoost CatBoost \| LB 93.28` |
 | local builder | `scripts/build_notebook.py` |
 | local notebook | `notebooks/s7e1-cv-first-gbdt-blend/s7e1-rental-price-cv-first-gbdt-blend.ipynb` |
 | runtime | CPU, internet off |
@@ -138,6 +138,9 @@ Public-score leaning, documented and not used:
 | `src/exp_levers.py`, `src/exp_segstack.py` | round-2 levers: ratio target, XGB/Cat + original rows, ExtraTrees, KNN, hill climbing, level-2 LightGBM, segment stacks |
 | `src/exp_nonneg.py`, `src/exp_nnls.py`, `src/exp_neg_diag.py`, `src/exp_leak_scan.py` | non-negative stacking and the `grd_stack` nested-stack leak diagnosis |
 | `src/exp_noleak.py`, `src/exp_noleak_banks.py`, `src/exp_noleak_select.py` | leak-free stack variants (v14 recipe: no `grd_stack`, NNLS) |
+| `model_pkg/rental_price_gbdt/` | Kaggle Model source: `features.py`, `predict.py`, README model card, LICENSE |
+| `scripts/build_kaggle_model.py` | trains and packages the Kaggle Model into `models/kaggle_model/` (gitignored), round-trip check |
+| `scripts/build_model_notebook.py` | builds the public inference notebook for the Kaggle Model |
 | `oof/exp/` | OOF / test predictions of the January 2 experiments |
 | `scripts/build_notebook.py` | builds the public notebook |
 | `scripts/backup_to_pics.sh` | 30-minute backup |

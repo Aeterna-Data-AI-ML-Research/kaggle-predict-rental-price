@@ -1,6 +1,6 @@
 {
-  "id": "moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-68",
-  "title": "5-fold LightGBM XGBoost CatBoost | LB 93.68",
+  "id": "moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28",
+  "title": "5-fold LightGBM XGBoost CatBoost | LB 93.28",
   "code_file": "s7e1-rental-price-cv-first-gbdt-blend.ipynb",
   "language": "python",
   "kernel_type": "notebook",

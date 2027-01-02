@@ -4,8 +4,8 @@ Date: 2027-01-02
 Competition: Predict Rental Price  
 Metric: RMSE, lower is better  
 Frozen CV: `KFold(5, shuffle=True, random_state=42)`  
-Current public score: **93.68**  
-Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.68](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-68)
+Current public score: **93.28**  
+Current notebook: [5-fold LightGBM XGBoost CatBoost | LB 93.28](https://www.kaggle.com/code/moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-28)
 
 Public leaderboard scores sit about 8 points below 5-fold CV on this dataset.
 The public split is about 20% of test. Model choice follows CV. The final
@@ -20,7 +20,8 @@ ranking uses the other 80%.
 | v9 | Same own models, then nested ridge on public KF42 OOF banks | 100.90 | 93.80 |
 | v11 | v9 + original-rows LightGBM + group-effect stack column (verification) | 99.05 | **93.95 (worse)** |
 | v12 | Stack without Roman KF42 and Vedant `more/`, + original-rows LightGBM | 100.86 (local 100.84; leak-free about 101.2) | **93.68** |
-| v14 | v12 minus leaking `grd_stack`, NNLS stack, honest-score section | local 101.18 | pending |
+| v14 | v12 minus leaking `grd_stack`, NNLS stack, honest-score section | failed on Kaggle: goodpjw dataset lost `pair_p18.npy` in a new version | none |
+| v15 | v14 with the goodpjw locator file changed to `oof_bag_p12.npy` | 101.174 (ridge reference 101.24) | **93.28** |
 
 All scores came from the public notebook output (Kaggle kernel versions). No
 local CSV was uploaded. Kaggle's kernel version numbers run one ahead of the
@@ -28,6 +29,29 @@ local CSV was uploaded. Kaggle's kernel version numbers run one ahead of the
 
 Goal update (2027-01-02): the aim is a top public notebook (votes, medals), so
 the public score in the title matters. Honest gains still come first.
+
+## Kaggle Model: Rental Price Gamma GBDT
+
+Published 2027-01-02: <https://www.kaggle.com/models/moranzavdi/rental-price-gamma-gbdt>
+(public, Apache 2.0, variation `Other/default`, version 1). It shows on the
+competition's Models tab once a public competition notebook uses it.
+
+- Content: LightGBM Gamma, XGBoost Gamma, CatBoost Tweedie 1.9, LightGBM
+  Gamma + original rows, 5 KF42 folds each. Native formats only (no pickle),
+  plus `features.py`, `predict.py`, prior tables, `metadata.json`, README
+  model card with credits, LICENSE.
+- CV (reproduced exactly from the packaged files): lgb 102.392, xgb 102.622,
+  cat 102.323, lgb_orig 102.092, NNLS blend 101.959 (nested weights 101.990).
+- Build: `scripts/build_kaggle_model.py` (trains, saves to
+  `models/kaggle_model/`, round-trip check). Source: `model_pkg/rental_price_gbdt/`.
+- Inference notebook: `scripts/build_model_notebook.py` ->
+  `notebooks/rental-price-gbdt-model-inference/`
+  (`moranzavdi/rental-price-gamma-gbdt-kaggle-model-inference`). It reproduces
+  the OOF scores, then writes `submission.csv`.
+- Rules check: public sharing is allowed (only private sharing is banned). The
+  data is CC BY 4.0 and attributed; no competition rows are in the model.
+- Known nit: the README inside version 1's files still names the notebook
+  without a link. The model page description is current. Fix it in version 2.
 
 ## January 2, round 2: best-practice levers and a stacking leak
 
@@ -84,8 +108,9 @@ Leak-free NNLS, drop one bank: grd 101.164, ved 101.183, monya 101.177,
 pjw 101.174, **naji 101.319**, abi 101.205, abicorr 101.169, own 101.173.
 Naji's blend carries the stack. Everything else is within about 0.02.
 
-Notebook v14 (Kaggle) = v12 banks minus `grd_stack`, NNLS stack, plus a
-"Why this score is honest" section.
+Notebook v14/v15 (Kaggle) = v12 banks minus `grd_stack`, NNLS stack, plus a
+"Why this score is honest" section. **Public 93.68 -> 93.28** (v15): the
+leak fix is a real test gain, even though the reported CV went from 100.84 to 101.17.
 
 ### Did not work (round 2)
 
@@ -101,6 +126,7 @@ Scored as v12 + column (ridge, base 100.844) and, where noted, leak-free NNLS
 | ExtraTrees, min leaf 20 | 104.10 | 100.850 | 101.18 |
 | Per-city KNN (k=50, weighted location + listing features) | 108.16 | 100.845 | 101.18 |
 | XGBoost Gamma + original rows w 0.25 | 102.30 | 100.847 | 101.18 |
+| CatBoost Tweedie 1.9 + original rows w 0.25 | 102.16 (plain 102.40) | 100.843 | |
 | Non-negative ridge (sklearn `positive=True`) | | 101.44 to 101.48 | (solver issue; exact NNLS used instead) |
 | RealMLP (pytabkit) | not run: pytabkit needs `torch.jit.script`, missing in torch 2.16 | | |
 
@@ -343,7 +369,6 @@ smaller stack (kept as the v12 bank choice; column pruning dropped).
 
 Still open:
 
-- confirm the v14 leak fix on the public score (submission pending)
 - when adding any public bank, run `src/exp_leak_scan.py`: never stack a
   ready-made stack next to its own inputs
 

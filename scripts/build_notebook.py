@@ -413,7 +413,7 @@ add_npy_bank(grd, "grd_")
 
 add_npy_bank(find_dir("folds.npy", "rental-price-oof-bank"), "ved_")
 add_npy_bank(find_dir("folds_kf42.npy", "s7e1-own-kf42-soft-bands-catboost-nn"), "monya_")
-add_npy_bank(find_dir("pair_p18.npy", "s7e1-power-loss-two-domain-oof"), "pjw_")
+add_npy_bank(find_dir("oof_bag_p12.npy", "s7e1-power-loss-two-domain-oof"), "pjw_")
 
 naji_dir = find_dir("oof_blend_01.csv", "oof-and-test-predictions-rental-price")
 naji_oof = pd.read_csv(naji_dir / "oof_blend_01.csv")
