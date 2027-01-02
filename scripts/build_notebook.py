@@ -465,39 +465,95 @@ A = np.column_stack(members_oof)
 T = np.column_stack(members_test)
 print("stack columns", A.shape[1])
 
-# Non-negative least squares: weights >= 0, the intercept may take either sign.
-# Weights for each fold come from the other four folds only.
-n_models = len(member_names)
+# Digit-ending corrections. Generated rows repeat the same pricing error when a
+# distance, index or coordinate ends in the same digits. For scored fold k, the
+# correction for an ending is the shrunk mean relative residual of one bank model
+# over rows with that ending in the other folds only. Each column is
+# prediction * correction, and the stack gives it a signed weight.
+# Ideas: Omralinov Tamerlan and Abishek Sridharan. Code written from scratch.
+DIGIT_COLS = ["dist", "metro_dist", "attr_index_norm", "rest_index_norm", "lng", "lat"]
+DIGIT_BASE = "lgb_gamma_rows_w025"
 
 
-def design(M):
-    one = np.ones((len(M), 1))
-    return np.column_stack([M, one, -one])
+def endings(s, k=3):
+    txt = s.map(lambda x: repr(float(x)))
+    n_dec = txt.map(lambda t: len(t.split(".")[1].rstrip("0")) if "." in t else 0).to_numpy()
+    as_int = np.round(np.abs(s.to_numpy(float)) * 10.0 ** n_dec).astype(np.int64)
+    return n_dec * 1000 + as_int % 10 ** k  # number of decimals + last k digits
 
 
-stack_oof = np.zeros(len(train))
-stack_test = np.zeros(len(test))
-ridge_oof = np.zeros(len(train))
-weights = []
-for fold in range(N_SPLITS):
-    tr, va = folds != fold, folds == fold
-    w, _ = nnls(design(A[tr]), y[tr], maxiter=5000)
-    weights.append(w[:n_models])
-    stack_oof[va] = design(A[va]) @ w
-    stack_test += design(T) @ w / N_SPLITS
-    # reference only: plain ridge on the same columns
-    ridge_oof[va] = Ridge(alpha=10000.0).fit(A[tr], y[tr]).predict(A[va])
-stack_oof = np.clip(stack_oof, 1.0, None)
-stack_test = np.clip(stack_test, 1.0, None)
-print(f"ridge stack OOF RMSE (reference) {rmse(y, np.clip(ridge_oof, 1.0, None)):.5f}")
-print(f"nested NNLS stack OOF RMSE {rmse(y, stack_oof):.5f}")
-mean_w = np.mean(weights, axis=0)
+def correction_columns(p_oof, p_test, shrink=200.0):
+    resid = (y - p_oof) / p_oof
+    C, CT = [], []
+    for col in DIGIT_COLS:
+        k_tr, k_te = endings(train[col]), endings(test[col])
+        c = np.zeros(len(y))
+        for fold in range(N_SPLITS):
+            tr = folds != fold
+            g = pd.DataFrame({"k": k_tr[tr], "r": resid[tr]}).groupby("k")["r"].agg(["sum", "count"])
+            c[~tr] = pd.Series(k_tr[~tr]).map(g["sum"] / (g["count"] + shrink)).fillna(0).to_numpy()
+        g = pd.DataFrame({"k": k_tr, "r": resid}).groupby("k")["r"].agg(["sum", "count"])
+        ct = pd.Series(k_te).map(g["sum"] / (g["count"] + shrink)).fillna(0).to_numpy()
+        C.append(c * p_oof)
+        CT.append(ct * p_test)
+    return np.column_stack(C), np.column_stack(CT)
+
+
+C, CT = correction_columns(np.load(bank / f"oof_{DIGIT_BASE}.npy"), np.load(bank / f"test_{DIGIT_BASE}.npy"))
+
+
+# Non-negative least squares: model weights >= 0; correction columns and the
+# intercept may take either sign. Weights for each fold come from the other four
+# folds only.
+def nested_stack(A, T, fold_ids, C=None, CT=None):
+    C = np.zeros((len(A), 0)) if C is None else C
+    CT = np.zeros((len(T), 0)) if CT is None else CT
+
+    def design(M, Cm):
+        one = np.ones((len(M), 1))
+        return np.column_stack([M, Cm, -Cm, one, -one])
+
+    o, t, ws = np.zeros(len(A)), np.zeros(len(T)), []
+    for fold in range(N_SPLITS):
+        tr, va = fold_ids != fold, fold_ids == fold
+        w, _ = nnls(design(A[tr], C[tr]), y[tr], maxiter=5000)
+        ws.append(w[:A.shape[1]])
+        o[va] = design(A[va], C[va]) @ w
+        t += design(T, CT) @ w / N_SPLITS
+    return np.clip(o, 1.0, None), np.clip(t, 1.0, None), np.mean(ws, axis=0)
+
+
+print(f"nested NNLS stack, no corrections  {rmse(y, nested_stack(A, T, folds)[0]):.5f}")
+stack_oof, stack_test, mean_w = nested_stack(A, T, folds, C, CT)
+print(f"nested NNLS stack + digit corrections {rmse(y, stack_oof):.5f}")
 for i in np.argsort(-mean_w):
     if mean_w[i] > 1e-3:
         print(f"  {member_names[i]:40s} weight {mean_w[i]:.3f}")
 
+# Two more fold splits. Eight key models were retrained on
+# KFold(5, shuffle=True, random_state=7) and random_state=2027. Each split is
+# stacked on its own folds, then the three split stacks are averaged with equal
+# weights (nothing is fit on the average). Idea: Abishek Sridharan's 3-split bank.
+split_oof, split_test = [stack_oof], [stack_test]
+for seed in (7, 2027):
+    fold_ids = np.load(bank / f"s{seed}_folds.npy")
+    check = np.empty(len(train), dtype=np.int8)
+    for k, (_, va) in enumerate(KFold(N_SPLITS, shuffle=True, random_state=seed).split(train)):
+        check[va] = k
+    assert np.array_equal(fold_ids, check), f"split {seed} folds differ"
+    names = sorted(p.stem[len(f"s{seed}_oof_"):] for p in bank.glob(f"s{seed}_oof_*.npy"))
+    As = np.column_stack([np.load(bank / f"s{seed}_oof_{n}.npy") for n in names])
+    Ts = np.column_stack([np.load(bank / f"s{seed}_test_{n}.npy") for n in names])
+    o, t, _ = nested_stack(As, Ts, fold_ids)
+    print(f"split {seed}: {len(names)} models, nested stack {rmse(y, o):.5f}")
+    split_oof.append(o)
+    split_test.append(t)
+final_oof = np.mean(split_oof, axis=0)
+final_test = np.mean(split_test, axis=0)
+print(f"mean of 3 split stacks OOF RMSE {rmse(y, final_oof):.5f}  (split 42 alone {rmse(y, stack_oof):.5f})")
+
 out_dir = Path("/kaggle/working") if Path("/kaggle/working").exists() else Path(".")
-sub = pd.DataFrame({ID_COL: test[ID_COL], TARGET: stack_test})
+sub = pd.DataFrame({ID_COL: test[ID_COL], TARGET: final_test})
 sub_path = out_dir / "submission.csv"
 sub.to_csv(sub_path, index=False)
 print(sub.head())

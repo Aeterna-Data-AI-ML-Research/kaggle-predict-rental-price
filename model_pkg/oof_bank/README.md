@@ -1,6 +1,6 @@
 # Rental Price Honest KF42 OOF Bank
 
-Out-of-fold (OOF) and test predictions from **31 level-1 models** for the
+Out-of-fold (OOF) and test predictions from **32 level-1 models** for the
 Kaggle Playground competition **Predict Rental Price** (RMSE). Every model was
 trained on the same frozen folds, `KFold(n_splits=5, shuffle=True,
 random_state=42)`, the split most public banks here use, so you can stack
@@ -18,6 +18,7 @@ Every column was checked for the nested-stack pattern described below.
 | `oof_<model>.npy` | OOF price predictions for `train.csv` (192,681 rows) |
 | `test_<model>.npy` | test predictions (82,578 rows): the average of the 5 fold models |
 | `models.csv` | per model: family, loss / target, features, notes, OOF RMSE, leak-scan residual |
+| `s7_*`, `s2027_*` | v3: 8 key models retrained on two more splits, `KFold(5, shuffle=True, random_state=7 / 2027)`, with their `s<seed>_folds.npy` |
 
 ## Models (OOF RMSE, lower is better)
 
@@ -54,6 +55,7 @@ Every column was checked for the nested-stack pattern described below.
 | `lgb_huber60_rows` | LightGBM | Huber 60, + original rows | 104.109 |
 | `ga2m_pairs` | GA2M (ridge) | log price, pairwise crosses | 104.645 |
 | `knn50_city` | KNN | log price, k = 50 per city | 108.164 |
+| `anchor_lgb_gamma` | LightGBM | Gamma, trained on the original listings only (v3) | 111.121 |
 
 A nested non-negative least-squares stack over these 31 columns alone scores
 **101.65** (version 1, 25 columns: 101.79), with weights fit on the other four
@@ -68,6 +70,22 @@ when they score worse alone.
 listings, joined by city, day type, room type and bedrooms. "Original rows"
 means the original listings (price ≤ 5,600) were added as extra training
 rows with an `is_original` flag. Full details per model are in `models.csv`.
+
+## Version 3: anchor model and two more fold splits
+
+- `anchor_lgb_gamma` is trained on the original listings only. It never sees a
+  competition row or label, so it is leak-free by construction, and it gives
+  the stack a signal from the source data (idea: monya1's original-only
+  anchors). Added to the KF42 stack with digit-ending corrections, the nested
+  score moves from 101.61 to 101.59.
+- Eight key models were retrained on two more fold splits (files `s7_*` and
+  `s2027_*`). Stack each split **on its own folds** (`s<seed>_folds.npy`), then
+  average the split stacks with fixed equal weights. On OOF this gives 101.42
+  instead of 101.59. Part of that gain is a bagging effect that OOF shows more
+  strongly than test: each OOF row comes from one fold model, while test
+  predictions already average five. Don't stack split columns on the KF42
+  folds: their fold models saw other KF42 folds' rows. Idea: Abishek
+  Sridharan's 3-split bank.
 
 ## Usage
 

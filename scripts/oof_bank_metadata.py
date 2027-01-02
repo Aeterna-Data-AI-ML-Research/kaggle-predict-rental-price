@@ -77,6 +77,37 @@ def file_resources(models: pd.DataFrame) -> list[dict]:
         res.append({"path": f"test_{r.name}.npy",
                     "description": f"Test price predictions of {r.name} ({N_TEST:,} floats, order of test_ids.npy): "
                                    f"the average of its 5 fold models. {what}."})
+    for f in sorted(OUT.glob("s*_folds.npy")):
+        sd = f.name.split("_")[0][1:]
+        res.append({"path": f.name, "description": f"Fold id (0-4) of every train.csv row for the extra split "
+                    f"KFold(n_splits=5, shuffle=True, random_state={sd}) ({N_TRAIN:,} int values)."})
+        for g in sorted(OUT.glob(f"s{sd}_oof_*.npy")):
+            name = g.name[len(f"s{sd}_oof_"):-4]
+            res.append({"path": g.name, "description": f"Out-of-fold predictions of {name} retrained on split "
+                        f"{sd} ({N_TRAIN:,} floats, order of train_ids.npy). Stack it only with s{sd}_folds.npy."})
+            res.append({"path": f"s{sd}_test_{name}.npy", "description": f"Test predictions of {name} retrained "
+                        f"on split {sd}: the average of its 5 fold models ({N_TEST:,} floats, order of test_ids.npy)."})
+    return res
+
+
+NPY_COLUMN = {
+    "folds": ("fold", "numeric", "Fold id 0-4 of this train.csv row."),
+    "ids": ("id", "id", "Competition row id, in the row order every prediction file uses."),
+    "oof": ("price_pred", "numeric", "Out-of-fold predicted nightly price (same units as train.csv price) for this train.csv row."),
+    "test": ("price_pred", "numeric", "Predicted nightly price (same units as train.csv price) for this test.csv row."),
+}
+
+
+def add_npy_schema(res: list[dict]) -> list[dict]:
+    """Every .npy file is one column: describe it, so each file has a column descriptor."""
+    for r in res:
+        p = r["path"]
+        if not p.endswith(".npy"):
+            continue
+        kind = ("folds" if p.endswith("folds.npy") else "ids" if p.endswith("_ids.npy")
+                else "oof" if "oof_" in p else "test")
+        n, t, d = NPY_COLUMN[kind]
+        r["schema"] = {"fields": [{"name": n, "type": t, "description": d}]}
     return res
 
 
@@ -89,7 +120,7 @@ def write_metadata(out: Path = OUT) -> None:
         "description": (ROOT / "model_pkg" / "oof_bank" / "README.md").read_text(),
         "licenses": [{"name": "Attribution 4.0 International (CC BY 4.0)"}],  # the name the metadata-update API accepts
         "keywords": ["tabular", "regression", "gradient boosting", "ensembling"],
-        "resources": file_resources(models),
+        "resources": add_npy_schema(file_resources(models)),
         "userSpecifiedSources": SOURCES,
         "expectedUpdateFrequency": "never",
     }

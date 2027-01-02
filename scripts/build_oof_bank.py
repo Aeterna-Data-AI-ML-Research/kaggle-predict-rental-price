@@ -65,7 +65,19 @@ BANK = [
     ("lgb_gamma_place_refit3_rows", "npy:b2_lgb_refit_place", "LightGBM", "Gamma", PRI + " + position in the city", ROWS + ", weight 0.25; 127 leaves; rounds from an 8% inner holdout, refit on the full training part, 3 seeds"),
     ("lgb_gamma_city_specialists", "npy:b3_lgb_city", "LightGBM", "Gamma", PRI, "one model per city, with that city's original rows (weight 0.25)"),
     ("lgb_gamma_target_enc_rows", "npy:b3_lgb_te", "LightGBM", "Gamma", PRI + " + cross-fitted target encoding (log price) of exact coordinates, distances, indexes", ROWS + ", weight 0.25; encoding fit inside the training part only (inner 5-fold)"),
+    # v3
+    ("anchor_lgb_gamma", "npy:anchor_lgb_gamma", "LightGBM", "Gamma", PRI, "trained on the original listings only, no competition rows or labels: one model, so OOF and test come from the same model"),
 ]
+
+# v3: the same 8 models retrained on two more fold splits, KFold(5, shuffle=True, random_state=s).
+# Stack each split on its own folds, then average the split stacks (see README).
+SPLIT_SEEDS = (7, 2027)
+SPLIT_MODELS = {
+    "lgb_gamma_rows_w025": "lgb_gamma_orig_w0.25", "lgb_gamma_rows_w1": "lgb_gamma_orig_w1.0",
+    "cat_tweedie_rows_w025": "cat_tweedie_orig_w0.25", "lgb_gamma_counts_rows": "b2_lgb_counts",
+    "lgb_gamma_place_rows": "b2_lgb_place", "lgb_gamma_counts_place_digits_rows": "b2_lgb_all",
+    "lgb_gamma_city_specialists": "b3_lgb_city", "lgb_gamma_target_enc_rows": "b3_lgb_te",
+}
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -132,6 +144,18 @@ def main():
         np.save(OUT / f"oof_{n}.npy", oo)
         np.save(OUT / f"test_{n}.npy", tt)
     pd.DataFrame(rows).to_csv(OUT / "models.csv", index=False)
+    for sd in SPLIT_SEEDS:
+        fs = np.empty(len(y), dtype=np.int8)
+        for k, (_, va) in enumerate(KFold(5, shuffle=True, random_state=sd).split(y)):
+            fs[va] = k
+        np.save(OUT / f"s{sd}_folds.npy", fs)
+        for name, key in SPLIT_MODELS.items():
+            oo = np.load(EXP / f"{key}__s{sd}_oof.npy").astype(float).ravel()
+            tt = np.load(EXP / f"{key}__s{sd}_test.npy").astype(float).ravel()
+            assert oo.shape == (len(y),) and tt.shape == (len(test_ids),) and np.isfinite(oo).all(), (name, sd)
+            np.save(OUT / f"s{sd}_oof_{name}.npy", oo)
+            np.save(OUT / f"s{sd}_test_{name}.npy", tt)
+            print(f"split {sd} {name:34s} OOF RMSE {rmse(y, oo):.4f}")
     shutil.copy(ROOT / "model_pkg" / "oof_bank" / "README.md", OUT / "README.md")
     write_metadata(OUT)
     print("wrote", OUT, len(cols), "models")
