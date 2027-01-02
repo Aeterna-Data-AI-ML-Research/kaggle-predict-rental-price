@@ -49,7 +49,13 @@ def log_result(rec: dict) -> None:
     LOG.write_text(json.dumps(data, indent=2))
 
 
+def _split_name(name):
+    from src.cv import SEED
+    return name if SEED == 42 else f"{name}__s{SEED}"
+
+
 def save(name, oof, test):
+    name = _split_name(name)
     np.save(EXP / f"{name}_oof.npy", oof)
     np.save(EXP / f"{name}_test.npy", test)
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from sklearn.model_selection import KFold
 
 N_SPLITS = 5
-SEED = 42
+# RENT_SPLIT picks another KFold seed for multi-split runs (default: frozen 42).
+SEED = int(os.environ.get("RENT_SPLIT", 42))
 
 
 def frozen_folds(n_rows: int, n_splits: int = N_SPLITS, seed: int = SEED) -> np.ndarray:
