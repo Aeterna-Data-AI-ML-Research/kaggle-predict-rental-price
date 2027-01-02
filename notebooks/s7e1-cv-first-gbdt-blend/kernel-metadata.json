@@ -1,6 +1,6 @@
 {
-  "id": "moranzavdi/s7e1-rental-price-cv-first-gbdt-blend",
-  "title": "S7E1 Rental Price CV-first GBDT blend",
+  "id": "moranzavdi/5-fold-lightgbm-xgboost-catboost-lb-93-68",
+  "title": "5-fold LightGBM XGBoost CatBoost | LB 93.68",
   "code_file": "s7e1-rental-price-cv-first-gbdt-blend.ipynb",
   "language": "python",
   "kernel_type": "notebook",
@@ -8,7 +8,13 @@
   "enable_gpu": false,
   "enable_internet": false,
   "dataset_sources": [
-    "aaravagarwal411/rental-prices-europe-original"
+    "aaravagarwal411/rental-prices-europe-original",
+    "generaterealdata/s7e1-rental-price-oof-library",
+    "abishek9324/predict-rental-price-s7e1-oof-3-splits",
+    "vedant26s/rental-price-oof-bank",
+    "monya1/s7e1-own-kf42-soft-bands-catboost-nn",
+    "goodpjw2008/s7e1-power-loss-two-domain-oof",
+    "najiama/oof-and-test-predictions-rental-price"
   ],
   "competition_sources": [
     "playground-predict-rental-price"

@@ -36,6 +36,9 @@ Validation uses `KFold(5, shuffle=True, random_state=42)` and RMSE, matching the
 competition metric. Public leaderboard scores currently sit well below local CV
 because the public split is about 20% of test; model choice follows CV.
 
+See `docs/status.md` for what worked and what did not, and
+`docs/dependencies.md` for packages, datasets, and notebook inputs.
+
 ## Rules
 
 Do not commit `train.csv`, `test.csv`, or other competition files. External
