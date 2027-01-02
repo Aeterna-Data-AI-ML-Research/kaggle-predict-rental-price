@@ -55,8 +55,18 @@ def cat_rows():
         m = CatBoostRegressor(loss_function="Tweedie:variance_power=1.9", iterations=3000, learning_rate=0.05,
                               depth=8, l2_leaf_reg=3, random_seed=42, od_type="Iter", od_wait=100,
                               verbose=False, thread_count=10)
-        m.fit(Pool(X, np.r_[y[tr], yo], weight=W, cat_features=CAT_COLS),
-              eval_set=Pool(a.loc[va], y[va], cat_features=CAT_COLS), use_best_model=True)
+        if HONEST:  # pick iterations on an 8% inner holdout of competition rows, then refit on the whole part
+            n = int(tr.sum()); hold = np.r_[np.random.default_rng(f).random(n) < 0.08, np.zeros(len(yo), bool)]
+            Yf = np.r_[y[tr], yo]
+            m.fit(Pool(X[~hold], Yf[~hold], weight=W[~hold], cat_features=CAT_COLS),
+                  eval_set=Pool(X[hold], Yf[hold], cat_features=CAT_COLS), use_best_model=True)
+            it = max(int(m.get_best_iteration() * 1.08), 10)
+            m = CatBoostRegressor(loss_function="Tweedie:variance_power=1.9", iterations=it, learning_rate=0.05,
+                                  depth=8, l2_leaf_reg=3, random_seed=42, verbose=False, thread_count=10)
+            m.fit(Pool(X, Yf, weight=W, cat_features=CAT_COLS))
+        else:
+            m.fit(Pool(X, np.r_[y[tr], yo], weight=W, cat_features=CAT_COLS),
+                  eval_set=Pool(a.loc[va], y[va], cat_features=CAT_COLS), use_best_model=True)
         oof[va] = np.clip(m.predict(a.loc[va]), 1, None)
         test += np.clip(m.predict(b), 1, None) / N_SPLITS
         print(f"  cat s{SEED} fold {f} {rmse(y[va], oof[va]):.4f}", flush=True)

@@ -440,6 +440,7 @@ Base: bank v2 nested NNLS 101.648 (v17).
 | Anchor column in every split stack (it has no folds, so it is the same on all splits) | 3 splits 101.407 | kept (tiny) |
 | GA2M, two-domain NN, MLP retrained on splits 7 / 2027 | split stacks 101.454 / 101.477, but 3-split mean 101.405 (vs 101.407): splits become more alike | noise |
 | **Early-stopping optimism**: `cv_lgb`, target encoding and CatBoost stop on the scored fold | one LightGBM: 101.987 early-stopped vs **102.122** with rounds from the other folds (0.135 optimistic) | **fix**: `RENT_HONEST=1` stops on an 8% inner holdout and refits (the b2 recipe); retraining |
+| Honest retrain (split 42): lgb rows w0.25 / w1, city specialists, target encoding | singles 101.971->102.107, 102.025->102.086, **102.310->102.660**, 102.122->102.264; stack 101.590 -> 101.694 (honest, not comparable) | city specialists' 0.185 weight falls to 0.040: most of it was early-stopping luck on small per-city folds; weight moves to the already-honest b2 models and to CatBoost (still early-stopped, next) |
 
 Dataset: usability 6.47 -> 10.0 (cover image, file and column descriptions,
 sources, update frequency). Column descriptions of `models.csv` had to be
