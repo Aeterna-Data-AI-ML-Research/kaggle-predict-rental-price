@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from src.cv import N_SPLITS, frozen_folds
-from src.exp_next import LGB_GAMMA, base_frames_cached, cv_lgb, log_result, original_frame, save
+from src.exp_next import HONEST, LGB_GAMMA, base_frames_cached, cv_lgb, honest_rounds, log_result, original_frame, save
 from src.metrics import rmse
 from src.paths import CAT_COLS
 
@@ -117,9 +117,15 @@ def exp_te():
                 D[col] = _te(A_tr, ly[tr], D, keys, prior)
         X = pd.concat([A_tr, C_], ignore_index=True)
         W = np.r_[np.ones(len(tr)), np.full(len(yo), 0.25)]
-        m = lgb.train(LGB_GAMMA, lgb.Dataset(X, np.r_[y[tr], yo], weight=W, categorical_feature=CAT_COLS), 4000,
-                      valid_sets=[lgb.Dataset(A_va, y[va], categorical_feature=CAT_COLS)],
-                      callbacks=[lgb.early_stopping(100, verbose=False)])
+        if HONEST:
+            Yf = np.r_[y[tr], yo]
+            r = honest_rounds(LGB_GAMMA, X, Yf, W, 4000, seed=f, n_real=len(tr))
+            m = lgb.train(LGB_GAMMA, lgb.Dataset(X, Yf, weight=W, categorical_feature=CAT_COLS), r)
+            m.best_iteration = r
+        else:
+            m = lgb.train(LGB_GAMMA, lgb.Dataset(X, np.r_[y[tr], yo], weight=W, categorical_feature=CAT_COLS), 4000,
+                          valid_sets=[lgb.Dataset(A_va, y[va], categorical_feature=CAT_COLS)],
+                          callbacks=[lgb.early_stopping(100, verbose=False)])
         oof[va] = np.clip(m.predict(A_va, num_iteration=m.best_iteration), 1, None)
         test += np.clip(m.predict(B_, num_iteration=m.best_iteration), 1, None) / N_SPLITS
         print(f"  te fold {f} {rmse(y[va], oof[va]):.4f} it {m.best_iteration}", flush=True)

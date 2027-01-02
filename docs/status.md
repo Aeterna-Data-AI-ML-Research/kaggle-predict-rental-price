@@ -437,6 +437,9 @@ Base: bank v2 nested NNLS 101.648 (v17).
 | 3-split averaging: 8 models retrained on KF seeds 7 and 2027, stacked per split, equal-weight mean | 8-col stacks 101.655 / 101.522 / 101.544 -> mean 101.468; with the full split-42 stack **101.424** | **kept**; OOF overstates the test gain (bagging) |
 | More splits (seeds 99, 314, 1234) with the same 8 models | 4 / 5 / 6 splits: 101.428 / 101.429 / 101.437 (3 splits 101.424) | no gain, stopped |
 | Digit-ending corrections inside each extra split stack (own folds, own base OOF) | 3 splits 101.410 (vs 101.424); 4 / 5 / 6: 101.408 / 101.403 / 101.408 | small gain (0.015), not submitted alone; keep 3 splits (no choosing the split count on OOF) |
+| Anchor column in every split stack (it has no folds, so it is the same on all splits) | 3 splits 101.407 | kept (tiny) |
+| GA2M, two-domain NN, MLP retrained on splits 7 / 2027 | split stacks 101.454 / 101.477, but 3-split mean 101.405 (vs 101.407): splits become more alike | noise |
+| **Early-stopping optimism**: `cv_lgb`, target encoding and CatBoost stop on the scored fold | one LightGBM: 101.987 early-stopped vs **102.122** with rounds from the other folds (0.135 optimistic) | **fix**: `RENT_HONEST=1` stops on an 8% inner holdout and refits (the b2 recipe); retraining |
 
 Dataset: usability 6.47 -> 10.0 (cover image, file and column descriptions,
 sources, update frequency). Column descriptions of `models.csv` had to be

@@ -17,11 +17,11 @@ import pandas as pd
 from catboost import CatBoostRegressor, Pool
 
 from src.cv import N_SPLITS, SEED, frozen_folds
-from src.exp_next import LGB_GAMMA, base_frames_cached, cv_lgb, original_frame, save
+from src.exp_next import HONEST, LGB_GAMMA, base_frames_cached, cv_lgb, original_frame, save
 from src.metrics import rmse
 from src.paths import CAT_COLS
 
-assert SEED != 42, "set RENT_SPLIT to a seed other than 42"
+assert SEED != 42 or HONEST, "set RENT_SPLIT to a seed other than 42 (or RENT_HONEST=1)"
 
 
 def with_orig():

@@ -13,6 +13,8 @@ import time
 from datetime import datetime, timezone
 
 import lightgbm as lgb
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -49,9 +51,25 @@ def log_result(rec: dict) -> None:
     LOG.write_text(json.dumps(data, indent=2))
 
 
+HONEST = os.environ.get("RENT_HONEST") == "1"  # early stopping on an inner holdout, never on the scored fold
+
+
 def _split_name(name):
     from src.cv import SEED
+    name = f"{name}__h" if HONEST else name
     return name if SEED == 42 else f"{name}__s{SEED}"
+
+
+def honest_rounds(params, X, Y, W, rounds, seed=0, frac=0.08, cat=None, n_real=None):
+    """Rounds picked on an inner holdout of the training part (competition rows only), times 1.08 for the refit."""
+    cat = CAT_COLS if cat is None else cat
+    n_real = len(Y) if n_real is None else n_real
+    hold = np.zeros(len(Y), bool)
+    hold[:n_real] = np.random.default_rng(seed).random(n_real) < frac
+    m = lgb.train(params, lgb.Dataset(X[~hold], Y[~hold], weight=W[~hold], categorical_feature=cat), rounds,
+                  valid_sets=[lgb.Dataset(X[hold], Y[hold], categorical_feature=cat)],
+                  callbacks=[lgb.early_stopping(100, verbose=False)])
+    return max(int(m.best_iteration * 1.08), 10)
 
 
 def save(name, oof, test):
@@ -120,11 +138,17 @@ def cv_lgb(x_tr, y, x_te, params, folds, extra_x=None, extra_y=None, extra_w=0.5
             Y = np.r_[Y, extra_y]
             W = np.r_[W, np.full(len(extra_y), extra_w)]
         dtr = lgb.Dataset(X, Y, weight=W, categorical_feature=CAT_COLS, free_raw_data=False)
-        dva = lgb.Dataset(x_tr.loc[va], y[va], categorical_feature=CAT_COLS, free_raw_data=False)
-        m = lgb.train(
-            params, dtr, num_boost_round=rounds, valid_sets=[dva],
-            callbacks=[lgb.early_stopping(100, verbose=False), lgb.log_evaluation(0)],
-        )
+        if HONEST:
+            X = X.reset_index(drop=True)
+            r = honest_rounds(params, X, Y, W, rounds, seed=f, n_real=int(tr.sum()))
+            m = lgb.train(params, dtr, num_boost_round=r)
+            m.best_iteration = r
+        else:
+            dva = lgb.Dataset(x_tr.loc[va], y[va], categorical_feature=CAT_COLS, free_raw_data=False)
+            m = lgb.train(
+                params, dtr, num_boost_round=rounds, valid_sets=[dva],
+                callbacks=[lgb.early_stopping(100, verbose=False), lgb.log_evaluation(0)],
+            )
         oof[va] = np.clip(m.predict(x_tr.loc[va], num_iteration=m.best_iteration), 1.0, None)
         test += np.clip(m.predict(x_te, num_iteration=m.best_iteration), 1.0, None) / N_SPLITS
         print(f"  {tag} fold {f} {rmse(y[va], oof[va]):.4f} it {m.best_iteration}", flush=True)
